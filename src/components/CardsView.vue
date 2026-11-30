@@ -1,8 +1,8 @@
 <template>
   <div class="cards-view">
-    <TaskSignatures :signatures="signatures" :documents="documents" />
     <div class="cards-view__grid">
       <ProjectsPanel :projects="projects" @select="$emit('filter-project', $event)" />
+      <SignaturesPanel :signatures="signatures" :documents="documents" />
       <TasksPanel
         :title="t('Overdue')"
         :tasks="overdue"
@@ -45,7 +45,7 @@ import TasksPanel from "./cards/TasksPanel.vue";
 import ProjectsPanel from "./cards/ProjectsPanel.vue";
 import EventsPanel from "./cards/EventsPanel.vue";
 import MentionsPanel from "./cards/MentionsPanel.vue";
-import TaskSignatures from "./TaskSignatures.vue";
+import SignaturesPanel from "./cards/SignaturesPanel.vue";
 
 // Day boundaries in local time. The end is derived by advancing the calendar
 // date rather than adding 86400000ms: on a DST transition the day is 23 or 25
@@ -63,7 +63,7 @@ function dayBounds(offsetDays) {
 
 export default {
   name: "CardsView",
-  components: { TasksPanel, ProjectsPanel, EventsPanel, MentionsPanel, TaskSignatures },
+  components: { TasksPanel, ProjectsPanel, EventsPanel, MentionsPanel, SignaturesPanel },
   props: {
     tasks: { type: Array, default: function () { return []; } },
     projects: { type: Array, default: function () { return []; } },
