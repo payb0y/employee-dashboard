@@ -50,13 +50,14 @@ export default {
   },
   data: function () {
     return {
-      collapsed: false,
+      // Folded by default; the map is only built the first time it opens.
+      collapsed: true,
       _map: null,
       _markerGroup: null,
     };
   },
   mounted: function () {
-    if (this.projects.length > 0) {
+    if (!this.collapsed && this.projects.length > 0) {
       this.initMap();
     }
   },
@@ -68,22 +69,28 @@ export default {
     }
   },
   watch: {
-    // A map laid out while folded has no size; once it unfolds, let Leaflet
-    // measure the container again and re-fit the markers.
+    // Build the map on first unfold. A map that already exists was laid out
+    // while visible, then hidden, so Leaflet re-measures and re-fits it.
     collapsed: function (isCollapsed) {
-      if (isCollapsed || !this._map) {
+      if (isCollapsed) {
         return;
       }
       this.$nextTick(function () {
-        if (this._map) {
-          this._map.invalidateSize();
-          this.renderMarkers();
+        if (!this._map) {
+          if (this.projects.length > 0) {
+            this.initMap();
+          }
+          return;
         }
+        this._map.invalidateSize();
+        this.renderMarkers();
       });
     },
     projects: function (newList) {
       if (!this._map && newList.length > 0) {
-        this.$nextTick(this.initMap);
+        if (!this.collapsed) {
+          this.$nextTick(this.initMap);
+        }
         return;
       }
       if (this._map && newList.length === 0) {
