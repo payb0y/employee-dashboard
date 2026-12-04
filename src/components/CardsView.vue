@@ -2,7 +2,6 @@
   <div class="cards-view">
     <div class="cards-view__grid">
       <ProjectsPanel :projects="projects" @select="$emit('filter-project', $event)" />
-      <SignaturesPanel :signatures="signatures" :documents="documents" />
       <TasksPanel
         :title="t('Overdue')"
         :tasks="overdue"
@@ -36,6 +35,7 @@
       />
       <EventsPanel :events="events" />
       <MentionsPanel :mentions="mentions" />
+      <SignaturesPanel :signatures="signatures" :documents="documents" />
     </div>
   </div>
 </template>
