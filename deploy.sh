@@ -34,9 +34,13 @@ fi
 echo "Building frontend assets..."
 npm run build
 
-echo "Syncing frontend files to VPS..."
+echo "Syncing frontend files and translations to VPS..."
 rsync -avz --delete \
   ./js/ "$VPS_USER@$VPS_HOST:$VPS_NC_PATH/custom_apps/$APP_NAME/js/"
+if [ -d "./l10n" ]; then
+  rsync -avz --delete \
+    ./l10n/ "$VPS_USER@$VPS_HOST:$VPS_NC_PATH/custom_apps/$APP_NAME/l10n/"
+fi
 
 echo "Setting permissions and reloading the app inside Docker..."
 ssh "$VPS_USER@$VPS_HOST" "bash -s -- '$CONTAINER_NAME' '$APP_NAME'" <<'REMOTE'
@@ -45,7 +49,7 @@ container_name="$1"
 app_name="$2"
 
 docker exec -u root "$container_name" \
-  chown -R www-data:www-data "/var/www/html/custom_apps/$app_name/js"
+  chown -R www-data:www-data "/var/www/html/custom_apps/$app_name/js" "/var/www/html/custom_apps/$app_name/l10n"
 docker exec -u www-data "$container_name" php occ app:disable "$app_name"
 docker exec -u www-data "$container_name" php occ app:enable "$app_name"
 REMOTE
