@@ -203,19 +203,23 @@
 
     <section v-if="listedGaps.length" class="iz-card portfolio-table-view__gap-list" :aria-label="t('Planning gap intervals')">
       <h4>{{ t('{title} ({n})', { title: gapListTitle, n: listedGaps.length }) }}</h4>
-      <button v-for="gap in listedGaps" :key="gap.id" type="button" class="iz-btn iz-btn--quiet iz-btn--sm" @click="selectedGap = gap">
+      <button v-for="gap in listedGaps" :key="gap.id" type="button" class="iz-btn iz-btn--ghost iz-btn--sm" @click="selectedGap = gap">
         {{ t('{type} · {name} · {start} – {end} ({duration})', { type: gap.type === 'internal' ? t('Initiation cards') : t('Between projects'), name: gap.name, start: gap.startDate, end: gap.endDate, duration: gap.duration }) }}
       </button>
     </section>
     <PlanningGapDetails v-if="selectedGap" :gap="selectedGap" @close="closeGapDetails" @open-project="openGapProject" />
-    <details v-if="scheduleIssues.length" class="iz-card portfolio-table-view__issues">
-      <summary>{{ t('Schedule issues ({n})', { n: scheduleIssues.length }) }}</summary>
-      <p v-for="issue in scheduleIssues" :key="issue.id">{{ t('{project}: {note}', { project: issue.projectName, note: issue.note }) }}</p>
-    </details>
-    <details v-if="planningConflicts.length" class="iz-card portfolio-table-view__issues">
-      <summary>{{ t('Planning conflicts ({n})', { n: planningConflicts.length }) }}</summary>
-      <p v-for="conflict in planningConflicts" :key="conflict.id">{{ t('{project}: {note}', { project: conflict.projectName, note: conflict.note }) }}</p>
-    </details>
+    <PortfolioIssuesDrawer
+      :title="t('Schedule issues')"
+      :items="formattedScheduleIssues"
+      tone="warning"
+      @select-project="openGapProject"
+    />
+    <PortfolioIssuesDrawer
+      :title="t('Planning conflicts')"
+      :items="formattedPlanningConflicts"
+      tone="danger"
+      @select-project="openGapProject"
+    />
 
     <!-- ── Table Section ── -->
     <section class="iz-card portfolio-table-view__table-card">
@@ -429,6 +433,7 @@
 import axios from "@nextcloud/axios";
 import { generateUrl } from "@nextcloud/router";
 import PlanningGapDetails from "./PlanningGapDetails.vue";
+import PortfolioIssuesDrawer from "./PortfolioIssuesDrawer.vue";
 import PeopleLoadGrid from "./PeopleLoadGrid.vue";
 import { t, n, locale } from "../lib/l10n.mjs";
 
@@ -450,7 +455,7 @@ function bucketLabelOf(key) {
 
 export default {
   name: "ProjectPortfolioTableView",
-  components: { PlanningGapDetails, PeopleLoadGrid },
+  components: { PlanningGapDetails, PortfolioIssuesDrawer, PeopleLoadGrid },
   props: {
     organizationId: { type: Number, default: null },
     initialFilter: { type: String, default: "all" },
@@ -580,6 +585,44 @@ export default {
     planningGaps: function () { return (this.tableData && this.tableData.planningGaps) || []; },
     scheduleIssues: function () { return (this.tableData && this.tableData.scheduleIssues) || []; },
     planningConflicts: function () { return (this.tableData && this.tableData.planningConflicts) || []; },
+    formattedScheduleIssues: function () {
+      return this.scheduleIssues.map(function (issue) {
+        var id = String((issue && issue.id) || "");
+        var badge = t("Schedule");
+        var badgeClass = "iz-badge--muted";
+        if (id.indexOf("execution:") === 0) {
+          badge = t("Execution");
+          badgeClass = "iz-badge--warning";
+        } else if (id.indexOf("handover:") === 0) {
+          badge = t("Handover");
+          badgeClass = "iz-badge--warning";
+        } else if (id.indexOf("card:") === 0) {
+          badge = t("Deck card");
+          badgeClass = "iz-badge--accent";
+        } else if (id.indexOf("project:") === 0) {
+          badge = t("Deck board");
+          badgeClass = "iz-badge--muted";
+        }
+        return {
+          id: issue.id,
+          projectId: issue.projectId,
+          name: issue.projectName,
+          note: issue.note,
+          badge: badge,
+          badgeClass: badgeClass,
+        };
+      });
+    },
+    formattedPlanningConflicts: function () {
+      return this.planningConflicts.map(function (conflict) {
+        return {
+          id: conflict.id,
+          projectId: conflict.projectId,
+          name: conflict.projectName,
+          note: conflict.note,
+        };
+      });
+    },
     listedGaps: function () {
       if (this.gapFocusProject) {
         var ids = this.gapFocusProject.planningGap.gapIds || [];

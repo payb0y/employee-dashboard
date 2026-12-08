@@ -240,46 +240,15 @@
             </p>
           </section>
 
-          <section class="iz-card portfolio__gaps-card">
-            <header class="iz-panel__header">
-              <h4 class="iz-panel__title portfolio__danger-title">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.5 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3L13.7 3.5a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
-                {{ t('Open planning gaps ({n})', { n: planningGaps.length }) }}
-              </h4>
-              <button type="button" class="portfolio__link portfolio__link-btn" @click="openTableView('all')">{{ t('View all projects') }}</button>
-            </header>
-            <div class="portfolio__gap-list">
-              <div v-if="capacityLoading" class="portfolio__status-state iz-empty">{{ t('Loading capacity...') }}</div>
-              <div v-else-if="capacityError" class="portfolio__status-state iz-error">
-                <span>{{ capacityError }}</span>
-                <button type="button" class="iz-btn iz-btn--danger-quiet iz-btn--sm" @click="fetchCapacity">{{ t('Retry') }}</button>
-              </div>
-              <div v-else-if="!planningGaps.length" class="portfolio__status-state iz-empty">{{ t('No open planning gaps.') }}</div>
-              <div
-                v-else
-                v-for="gap in planningGaps"
-                :key="gap.id"
-                class="iz-row iz-row--card portfolio__gap-row portfolio__gap-row--clickable"
-                :title="t('View gap details')"
-                tabindex="0"
-                role="button"
-                :aria-label="t('View gap details: {name}', { name: gap.name })"
-                @click="selectedGap = gap"
-                @keydown="onGapKeydown($event, gap)"
-              >
-                <svg class="portfolio__pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" /></svg>
-                <span class="portfolio__gap-copy"><strong>{{ gap.name }}</strong><small>{{ gap.note }}</small></span>
-                <strong>{{ gap.duration }}</strong>
-                <span class="iz-badge iz-badge--danger">{{ gap.type === 'internal' ? t('Initiation cards') : t('Between projects') }}</span>
-                <svg class="portfolio__row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-              </div>
-            </div>
-            <PlanningGapDetails v-if="selectedGap" :gap="selectedGap" @close="selectedGap = null" @open-project="openGapProject" />
-            <details v-if="scheduleIssues.length" class="portfolio__schedule-issues">
-              <summary>{{ t('Schedule issues ({n})', { n: scheduleIssues.length }) }}</summary>
-              <p v-for="issue in scheduleIssues" :key="issue.id">{{ t('{project}: {note}', { project: issue.projectName, note: issue.note }) }}</p>
-            </details>
-          </section>
+          <PlanningAttentionCard
+            :gaps="planningGaps"
+            :issues="scheduleIssues"
+            :loading="capacityLoading"
+            :error="capacityError"
+            @view-all="openTableView('all')"
+            @retry="fetchCapacity"
+            @open-project="openGapProject"
+          />
         </div>
 
         <section class="iz-card portfolio__workload">
@@ -314,10 +283,12 @@
             :max-per-person="maxPerPerson"
             :show-teams="false"
           />
-          <details v-if="toSchedule.length" class="portfolio__schedule-issues">
-            <summary>{{ t('To schedule: no actual start yet ({n})', { n: toSchedule.length }) }}</summary>
-            <p v-for="project in toSchedule" :key="project.id">{{ project.name }}<template v-if="project.desiredStartDate"> {{ t('· desired {date}', { date: formatDate(project.desiredStartDate) }) }}</template></p>
-          </details>
+          <PortfolioIssuesDrawer
+            :title="t('To schedule: no actual start yet')"
+            :items="formattedToSchedule"
+            tone="neutral"
+            @select-project="openGapProject"
+          />
         </section>
       </div>
     </div>
@@ -329,7 +300,8 @@ import axios from "@nextcloud/axios";
 import { generateUrl } from "@nextcloud/router";
 import ProjectPortfolioTableView from "./ProjectPortfolioTableView.vue";
 import ProjectDetailPlanning from "./ProjectDetailPlanning.vue";
-import PlanningGapDetails from "./PlanningGapDetails.vue";
+import PlanningAttentionCard from "./PlanningAttentionCard.vue";
+import PortfolioIssuesDrawer from "./PortfolioIssuesDrawer.vue";
 import PeopleLoadGrid from "./PeopleLoadGrid.vue";
 import { t, n, locale } from "../lib/l10n.mjs";
 
@@ -338,7 +310,8 @@ export default {
   components: {
     ProjectPortfolioTableView,
     ProjectDetailPlanning,
-    PlanningGapDetails,
+    PlanningAttentionCard,
+    PortfolioIssuesDrawer,
     PeopleLoadGrid,
   },
   props: {
@@ -351,7 +324,6 @@ export default {
       viewMode: "summary",
       tableInitialFilter: "all",
       selectedDetailProject: null,
-      selectedGap: null,
       portfolio: null,
       portfolioLoading: false,
       portfolioError: null,
@@ -431,6 +403,17 @@ export default {
     planningGaps: function () { return (this.capacity && this.capacity.planningGaps) || []; },
     scheduleIssues: function () { return (this.capacity && this.capacity.scheduleIssues) || []; },
     toSchedule: function () { return (this.capacity && this.capacity.toSchedule) || []; },
+    formattedToSchedule: function () {
+      var self = this;
+      return this.toSchedule.map(function (project) {
+        return {
+          id: "to-schedule:" + project.id,
+          projectId: project.id,
+          name: project.name,
+          note: project.desiredStartDate ? t("· desired {date}", { date: self.formatDate(project.desiredStartDate) }).replace(/^·\s*/, "") : "",
+        };
+      });
+    },
     maxPerPerson: function () { return (this.capacity && this.capacity.maxProjectsPerMember) || 2; },
     capacityNote: function () {
       if (!this.capacity || !this.capacity.scope) return "";
@@ -532,12 +515,6 @@ export default {
         row = null;
       }
       this.onOpenDetailPlanning(row || project);
-    },
-    onGapKeydown: function (event, gap) {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        this.selectedGap = gap;
-      }
     },
     openTableView: function (filter) {
       this.tableInitialFilter = filter || "all";
@@ -680,7 +657,6 @@ export default {
       var requestId = ++this.capacityRequestId;
       this.capacityLoading = true;
       this.capacityError = null;
-      this.selectedGap = null;
       try {
         var start = weekStart || this.displayedWeekStart || this.dateOnly(this.currentMonday());
         var params = { ...this.scopeParams(), weekStart: start };
@@ -692,7 +668,6 @@ export default {
         this.capacity = response.data;
         // Only "mine" lists the user's own teams; a team view lists none.
         if (this.scope === "mine") this.teams = response.data.teams || [];
-        this.selectedGap = null;
         this.displayedWeekStart = response.data.period.weekStart;
       } catch (e) {
         if (requestId !== this.capacityRequestId) return;
