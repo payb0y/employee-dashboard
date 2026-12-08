@@ -457,7 +457,7 @@ export default {
         var badge = null;
         var badgeClass = null;
         if (index === 3) {
-          badge = t("Upcoming");
+          badge = t("Almost ready");
           badgeClass = "iz-badge--warning";
         } else if (index === 4) {
           badge = t("Ready for handover");

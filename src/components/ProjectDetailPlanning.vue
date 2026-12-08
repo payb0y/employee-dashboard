@@ -191,7 +191,7 @@ export default {
     },
     statusBadgeText() {
       if (this.project.isCompleted) return t("100% Ready");
-      if (this.project.bucket === "75-99") return t("Upcoming");
+      if (this.project.bucket === "75-99") return t("Almost ready");
       return bucketLabelOf(this.project.bucket) || this.project.bucketLabel || t("In Progress");
     },
     statusBadgeClass() {
